@@ -1,145 +1,101 @@
-from flask import Flask, jsonify, request
+#!/usr/bin/env python3
 
-import random
 
-import string
 
+import requests
 
+import json
 
-app = Flask(__name__)
+from faker import Faker
 
 
 
-# Función para generar nombres de autores aleatorios
 
-def generar_autor():
 
-  nombres = ["Carlos", "María", "Juan", "Ana", "Luis", "Elena", "Pedro", "Laura", 
+APIHOST = "http://library.demo.local"
 
-        "Miguel", "Sofia", "David", "Isabel", "Javier", "Carmen", "Daniel", "Rosa"]
+LOGIN = "cisco"
 
-  apellidos = ["García", "Rodríguez", "González", "Fernández", "López", "Martínez", "Sánchez"]
+PASSWORD = "Cisco123!"
 
-   
 
-  return f"{random.choice(nombres)} {random.choice(apellidos)}"
 
+def getAuthToken():
 
+  authCreds = (LOGIN, PASSWORD)
 
-def generar_titulo():
+  r = requests.post(
 
-  prefijos = ["El misterio de", "La historia de", "Crónicas de", "El secreto de"]
+    f"{APIHOST}/api/v1/loginViaBasic", 
 
-  sustantivos = ["tiempo", "corazón", "destino", "olvido", "amanecer"]
+    auth = authCreds
 
-  return f"{random.choice(prefijos)} {random.choice(sustantivos)}"
+  )
 
+  if r.status_code == 200:
 
+    return r.json()["token"]
 
-def generar_isbn():
+  else:
 
-  prefijo = "978"
+    raise Exception(f"Status code {r.status_code} and text {r.text}, while trying to Auth.")
 
-  grupo = ''.join(random.choices(string.digits, k=3))
 
-  editorial = ''.join(random.choices(string.digits, k=2))
 
-  titulo = ''.join(random.choices(string.digits, k=4))
+def addBook(book, apiKey):
 
-  digito_control = random.choice(string.digits)
+  r = requests.post(
 
-  return f"{prefijo}-{grupo}-{editorial}-{titulo}-{digito_control}"
+    f"{APIHOST}/api/v1/books", 
 
+    headers = {
 
+      "Content-type": "application/json",
 
-# Endpoint para generar libros
+      "X-API-Key": apiKey
 
-@app.route('/api/libros', methods=['GET'])
+      },
 
-def generar_libros():
+    data = json.dumps(book)
 
-  try:
+  )
 
-    cantidad = request.args.get('cantidad', default=50, type=int)
+  if r.status_code == 200:
 
-     
+    print(f"Book {book} added.")
 
-    if cantidad <= 0 or cantidad > 1000:
+  else:
 
-      return jsonify({"error": "La cantidad debe estar entre 1 y 1000"}), 400
+    raise Exception(f"Error code {r.status_code} and text {r.text}, while trying to add book {book}.")
 
-     
 
-    biblioteca = []
 
-    for i in range(cantidad):
+# Get the Auth Token Key
 
-      libro = {
+apiKey = getAuthToken()
 
-        "id": i + 1,
 
-        "autor": generar_autor(),
 
-        "titulo": generar_titulo(),
+# Using the faker module, generate random "fake" books
 
-        "isbn": generar_isbn(),
+fake = Faker()
 
-        "año": random.randint(1950, 2024)
+for i in range(1, 51):
 
-      }
+  fakeTitle = fake.catch_phrase()
 
-      biblioteca.append(libro)
+  fakeAuthor = fake.name()
 
-     
+  fakeISBN = fake.isbn13()
 
-    return jsonify({
+  book = {"id":i,
 
-      "total_libros": len(biblioteca),
+      "title": fakeTitle,
 
-      "libros": biblioteca
+      "author": fakeAuthor,
 
-    })
+      "isbn": fakeISBN}
 
-   
+  # add the new random "fake" book using the API
 
-  except Exception as e:
-
-    return jsonify({"error": str(e)}), 500
-
-
-
-# Endpoint para un solo libro
-
-@app.route('/api/libro', methods=['GET'])
-
-def generar_libro():
-
-  libro = {
-
-    "autor": generar_autor(),
-
-    "titulo": generar_titulo(),
-
-    "isbn": generar_isbn(),
-
-    "año": random.randint(1950, 2024)
-
-  }
-
-  return jsonify(libro)
-
-
-
-# Endpoint de salud
-
-@app.route('/api/health', methods=['GET'])
-
-def health_check():
-
-  return jsonify({"status": "OK", "message": "API de Biblioteca funcionando"})
-
-
-
-if __name__ == '__main__':
-
-  app.run(debug=True, port=5000)
+  addBook(book, apiKey) 
